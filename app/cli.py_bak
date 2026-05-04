@@ -1,0 +1,80 @@
+from __future__ import annotations
+import argparse
+import json
+from .config import get_settings
+from .db import init_db
+from .repository import TaskCreate, TaskRepository
+from .service import TaskService
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(description="OpenClaw Task Agent CLI")
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    add_p = sub.add_parser("add")
+    add_p.add_argument("title")
+    add_p.add_argument("--description", default="")
+    add_p.add_argument("--priority", default="P3", choices=["P1", "P2", "P3", "P4"])
+    add_p.add_argument("--due", dest="due_date")
+    add_p.add_argument("--tag", action="append", default=[])
+
+    list_p = sub.add_parser("list")
+    list_p.add_argument("--status", default="pending", choices=["pending", "done", "snooze", "cancelled", "all"])
+    list_p.add_argument("--limit", type=int, default=20)
+
+    show_p = sub.add_parser("show")
+    show_p.add_argument("task_id", type=int)
+
+    done_p = sub.add_parser("done")
+    done_p.add_argument("task_id", type=int)
+
+    cancel_p = sub.add_parser("cancel")
+    cancel_p.add_argument("task_id", type=int)
+
+    snooze_p = sub.add_parser("snooze")
+    snooze_p.add_argument("task_id", type=int)
+    snooze_p.add_argument("--until", required=True)
+
+    sub.add_parser("dashboard")
+    return parser
+
+def main() -> None:
+    settings = get_settings()
+    init_db(settings.db_path)
+    repo = TaskRepository(settings.db_path)
+    service = TaskService(repo)
+    args = build_parser().parse_args()
+
+    if args.command == "add":
+        task = repo.create_task(TaskCreate(
+            title=args.title,
+            description=args.description,
+            priority=args.priority,
+            due_date=args.due_date,
+            tags=args.tag,
+            source="openclaw",
+            created_by="openclaw_cli",
+        ))
+        print(json.dumps(task, ensure_ascii=False, indent=2)); return
+
+    if args.command == "list":
+        print(json.dumps(repo.list_tasks(status=args.status, limit=args.limit), ensure_ascii=False, indent=2)); return
+
+    if args.command == "show":
+        print(json.dumps(service.show(args.task_id), ensure_ascii=False, indent=2)); return
+
+    if args.command == "done":
+        print(json.dumps(service.done(args.task_id, actor="openclaw_cli"), ensure_ascii=False, indent=2)); return
+
+    if args.command == "cancel":
+        print(json.dumps(service.cancel(args.task_id, actor="openclaw_cli"), ensure_ascii=False, indent=2)); return
+
+    if args.command == "snooze":
+        print(json.dumps(service.snooze(args.task_id, args.until, actor="openclaw_cli"), ensure_ascii=False, indent=2)); return
+
+    if args.command == "dashboard":
+        print(json.dumps(service.dashboard(), ensure_ascii=False, indent=2)); return
+
+    raise SystemExit(1)
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,15 @@
+[Unit]
+Description=OpenClaw Task Agent (Telegram -> TaskService -> SQLite)
+After=network.target
+
+[Service]
+Type=simple
+User=molt
+WorkingDirectory=/opt/openclaw-task-agent
+EnvironmentFile=/opt/openclaw-task-agent/.env
+ExecStart=/opt/openclaw-task-agent/.venv/bin/python -m app.telegram_bot
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
